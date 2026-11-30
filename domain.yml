@@ -1,49 +1,280 @@
 version: "3.1"
 
+# Bot texts follow our conversation flow diagram (Sub-assignment 5) and the
+# persona from Sub-assignment 3: casual, excited, expert; short answers that
+# end in a question; no compliments. See docs/DESIGN_TRACE.md.
+
 actions:
+  - action_explain_association_type
+  - action_resolve_category
   - action_find_associations
+  - action_show_more_associations
   - action_association_details
+  - action_check_compare_pair
+  - action_compare_associations
+  - action_check_concern
+  - action_answer_concern
+  - action_set_association
+  - action_first_visit_tip
+  - action_draft_message
+  - action_handle_unrecognized
 
 slots:
-  category:
-    type: categorical
-    values:
-      - sports
-      - creative
-      - social
-      - study
-      - international
-    mappings:
-      - type: from_llm
-  association_name:
+  # ---- filled by the LLM from what the student says (diagram: <...> labels)
+  association_type:          # Stage 1 <association_type>
     type: text
-    mappings:
-      - type: from_llm
+    mappings: [{type: from_llm}]
+  wants_to_find:             # Stage 1 "Wants to find one?"
+    type: bool
+    mappings: [{type: from_llm}]
+  category_input:            # Stage 2 <user input> -> <category>
+    type: text
+    mappings: [{type: from_llm}]
+  show_closest:              # Stage 2 "Want to see those, or pick another kind?"
+    type: bool
+    mappings: [{type: from_llm}]
+  next_step:                 # Stage 2 "What next?"
+    type: categorical
+    values: [details, compare, see_more]
+    mappings: [{type: from_llm}]
+  association_name:          # <association_name>
+    type: text
+    mappings: [{type: from_llm}]
+  association_a:             # Stage 2 <compare_list>, first association
+    type: text
+    mappings: [{type: from_llm}]
+  association_b:             # Stage 2 <compare_list>, second association
+    type: text
+    mappings: [{type: from_llm}]
+  compare_priority:          # sample dialogue use case 2: question before comparing
+    type: text
+    mappings: [{type: from_llm}]
+  wants_first_visit_help:    # Stage 2 "Wants help?"
+    type: bool
+    mappings: [{type: from_llm}]
+  worry_type:                # Stage 4 <worry_type>
+    type: text
+    mappings: [{type: from_llm}]
+  wants_message:             # Stage 4 "Wants a message?"
+    type: bool
+    mappings: [{type: from_llm}]
+  change_message:            # Stage 4 "Change something?"
+    type: bool
+    mappings: [{type: from_llm}]
+  message_addition:          # Stage 4 <message_addition>
+    type: text
+    mappings: [{type: from_llm}]
+  feels_ready:               # Stage 4 "Feels ready?"
+    type: bool
+    mappings: [{type: from_llm}]
+
+  # ---- set only by our custom actions, never by the LLM
+  association_type_found:
+    type: bool
+    mappings: [{type: controlled}]
+  category:                  # Stage 2 <category>
+    type: text
+    mappings: [{type: controlled}]
+  sport_type:                # Stage 2 <sport_type> (read from the answer by our code)
+    type: text
+    mappings: [{type: controlled}]
+  study_program:             # Stage 2 <study_program> (read from the answer by our code)
+    type: text
+    mappings: [{type: controlled}]
+  follow_up:                 # true while "Which sport?" / "Which programme?" is asked
+    type: bool
+    mappings: [{type: controlled}]
+  closest_available:         # is there anything in the closest kind?
+    type: bool
+    mappings: [{type: controlled}]
+  concern_topic:             # Stage 3 <concern_topic> (read from the question by our code)
+    type: text
+    mappings: [{type: controlled}]
+  concern_clear:
+    type: bool
+    mappings: [{type: controlled}]
+  skip_completed:
+    type: bool
+    mappings: [{type: controlled}]
+  category_label:
+    type: text
+    mappings: [{type: controlled}]
+  category_clear:            # Stage 2 "Clear answer?"
+    type: bool
+    mappings: [{type: controlled}]
+  matches_found:             # Stage 2 "Found in association list?"
+    type: bool
+    mappings: [{type: controlled}]
+  closest_only:
+    type: bool
+    mappings: [{type: controlled}]
+  result_names:              # Stage 2 <associations_list>
+    type: list
+    mappings: [{type: controlled}]
+  page:
+    type: float
+    mappings: [{type: controlled}]
+  association_found:
+    type: bool
+    mappings: [{type: controlled}]
+  compare_ready:
+    type: bool
+    mappings: [{type: controlled}]
+  answer_found:
+    type: bool
+    mappings: [{type: controlled}]
+  last_association:          # Stage 4 "Association already known?"
+    type: text
+    mappings: [{type: controlled}]
+  draft_message:
+    type: text
+    mappings: [{type: controlled}]
+  fallback_count:            # Fallback ">2 attempts?"
+    type: float
+    initial_value: 0
+    mappings: [{type: controlled}]
 
 responses:
-  utter_greeting:
-    - text: "Hi, how can I help you?"
+  # ---------------------------------------------------------------- opening
+  # Diagram: "Hi! I'm your association guide. How can I help you today?"
+  # Changed after the Sub-assignment 5 feedback ("no opening message, so it is
+  # unclear what it can do") and the team decision that the bot is not a "guide".
+  utter_welcome:
+    - text: "Hi! I'm How I Met Your Association. I can help you find a Radboud association that fits you, explain the kinds of associations, compare two of them, answer doubts like language or cost, and help you prepare your first visit. How can I help you today?"
 
-  utter_ask_category:
-    - text: "What are you into: sports, something creative, something social, people from your study, or other internationals?"
+  utter_greeting:
+    - text: "Hey! How can I help you today?"
+
+  utter_help:
+    - text: "I can find an association that fits you, explain what kinds of associations there are, compare two of them, answer doubts like language, cost or drinking culture, and help you prepare your first visit. What do you want to start with?"
+
+  utter_goodbye:
+    - text: "Good luck finding your people! Come back anytime."
+
+  # Diagram: "Continue? Is there anything else I can help you with?"
+  utter_anything_else:
+    - text: "Is there anything else I can help you with?"
+
+  # ------------------------------------------------------ Stage 1 Orientation
+  utter_ask_association_type:
+    - text: "There are a few main kinds: study associations (people from your programme, social events), student associations (more general: dinners, parties), and sports, culture and international associations. Which one would you like to know more about?"
+
+  utter_ask_wants_to_find:
+    - text: "Shall we find one that fits you?"
+
+  # ------------------------------------------------------------- Stage 2 Fit
+  utter_ask_category_input:
+    - text: "What are you looking for: sports, something social, something creative, people from your study, or other internationals?"
+
+  utter_ask_category_input_unclear:
+    - text: "No worries! Do you like something active, something social, or something more relaxed?"
+
+  utter_ask_sport_type:
+    - text: "Nice! Which sport do you like to do or are you interested in?"
+
+  utter_ask_study_program:
+    - text: "Cool! Which programme do you study?"
+
+  utter_ask_show_closest:
+    - text: "I unfortunately couldn't find that. The closest kind is {category_label}. Want to see those, or pick another kind?"
+
+  utter_no_match:
+    - text: "I unfortunately couldn't find that in my list."
+
+  utter_ask_next_step:
+    - text: "Want to know more about one, compare them, or see more?"
 
   utter_ask_association_name:
-    - text: "Want the details on one of them? Just tell me which."
+    - text: "Which one do you want to know more about?"
 
-  utter_ask_anything_else:
-    - text: "Want to check another kind of association, or compare a couple?"
+  utter_ask_association_a:
+    - text: "Sure! Which two do you want to compare?"
 
+  utter_ask_association_b:
+    - text: "And the second one?"
+
+  # Sample dialogue use case 2 (Sub-assignment 4): "ask question first then do the comparison"
+  utter_ask_compare_priority:
+    - text: "One thing first: what matters most to you, the language, the cost, or the time commitment?"
+
+  utter_ask_which_appeals:
+    - text: "Which one appeals to you?"
+
+  utter_ask_wants_first_visit_help:
+    - text: "Want help preparing your first visit?"
+
+  # ---------------------------------------------------------- Stage 3 Doubts
+  utter_concern_menu:
+    - text: "Good to check! Is it about language, cost, drinking culture, being the only international, or what to bring?"
+
+  # ---------------------------------------------------- Stage 4 First contact
+  utter_ask_which_association_found:
+    - text: "That's understandable! Which association did you find?"
+
+  utter_ask_worry_type:
+    - text: "What feels hardest: arriving alone, starting conversations, or not knowing what to expect?"
+
+  utter_ask_wants_message:
+    - text: "Shall I write a short message so someone expects you?"
+
+  utter_ask_change_message:
+    - text: "Want to change anything?"
+
+  utter_ask_message_addition:
+    - text: "What do you want to add or change?"
+
+  utter_ask_feels_ready:
+    - text: "How do you feel about going now?"
+
+  utter_good_luck:
+    - text: "Love that! Good luck, and let me know how it went."
+
+  # ------------------------------------------------------- repair responses
+  # Diagram fallback: "I didn't quite understand that, can you say it in a different way?"
+  utter_ask_rephrase:
+    - text: "I didn't quite understand that, can you say it in a different way?"
+
+  utter_cannot_handle:
+    - text: "That's outside what I can help with. I'm all about Radboud's student associations. Is there anything else I can help you with?"
+
+  utter_no_relevant_answer_found:
+    - text: "I'm not sure about that. It's best to ask the association directly."
+
+  # Diagram: "Anyway, back to where we were: <repeat the question of that stage>"
+  utter_flow_continue_interrupted:
+    - text: "Anyway, back to where we were:"
+
+  utter_corrected_previous_input:
+    - text: "Got it, I've changed that."
+
+  utter_flow_cancelled_rasa:
+    - text: "No problem, I've dropped that."
+
+  utter_clarification_options_rasa:
+    - text: "I can help with that, but which one do you mean: {{context.clarification_options}}?"
+      metadata:
+        template: jinja
+
+  utter_internal_error_rasa:
+    - text: "Oops, something went wrong on my side. Can you try that again?"
+
+  # Small talk (not in the diagram): short reply in our persona, then back to the task
   utter_free_chitchat_response:
-    - text: "placeholder"
+    - text: "Ha, fair. Anyway, I'm here for Radboud's associations. What are you looking for?"
       metadata:
         rephrase: True
         rephrase_prompt: |
           The following is a conversation with "How I Met Your Association", a chatbot that helps new and international students at Radboud University find a student association.
-          The assistant is casual, excited and knows the associations well. It has opinions, keeps its reply to one or two short sentences, and does not hand out compliments.
-          The user is making small talk. The assistant answers briefly, then steers back with a question about what the user is into or what kind of association they want.
+          The assistant is casual, excited and knows the associations well. It keeps its reply to one or two short sentences and does not hand out compliments.
+          The user is making small talk. The assistant answers briefly, then steers back with a question about what kind of association the user is looking for.
+          The assistant never states facts about specific associations, prices, dates or rules in small talk.
           Context / previous conversation with the user:
           {{history}}
 
           {{current_input}}
 
           Suggested AI Response:
+
+session_config:
+  session_expiration_time: 60
+  carry_over_slots_to_new_session: false

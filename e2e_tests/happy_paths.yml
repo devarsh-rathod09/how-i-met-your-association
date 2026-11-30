@@ -1,0 +1,106 @@
+# Happy-path tests: one per flow (evaluation plan, Sub-assignment 6, section 2.2).
+# Run with:  rasa test e2e e2e_tests/
+# These use the real LLM, so a test can occasionally fail on wording the
+# LLM understands differently. Rerun once before changing anything.
+test_cases:
+  - test_case: opening_message
+    steps:
+      - user: "/session_start"
+        assertions:
+          - flow_started: "pattern_session_start"
+          - bot_uttered:
+              utter_name: "utter_welcome"
+
+  - test_case: stage1_orientation
+    steps:
+      - user: "What's a student association?"
+        assertions:
+          - flow_started: "ask_orientation"
+          - action_executed: "action_explain_association_type"
+          - bot_uttered:
+              utter_name: "utter_ask_wants_to_find"
+      - user: "no thanks"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_anything_else"
+
+  - test_case: stage2_find_by_interest
+    steps:
+      - user: "Can you help me find an association?"
+        assertions:
+          - flow_started: "find_association"
+          - bot_uttered:
+              utter_name: "utter_ask_category_input"
+      - user: "I like football"
+        assertions:
+          - action_executed: "action_find_associations"
+          - slot_was_set:
+              - name: "matches_found"
+                value: true
+          - bot_uttered:
+              utter_name: "utter_ask_next_step"
+
+  - test_case: stage2_details
+    steps:
+      - user: "Tell me about FC Kunde"
+        assertions:
+          - flow_started: "association_details"
+          - action_executed: "action_association_details"
+          - bot_uttered:
+              utter_name: "utter_ask_wants_first_visit_help"
+      - user: "no"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_anything_else"
+
+  - test_case: stage2_compare_asks_question_first
+    steps:
+      - user: "I can't decide between FC Kunde and 't Haasje"
+        assertions:
+          - flow_started: "compare_associations"
+          - bot_uttered:
+              utter_name: "utter_ask_compare_priority"
+      - user: "the cost"
+        assertions:
+          - action_executed: "action_compare_associations"
+          - bot_uttered:
+              utter_name: "utter_ask_which_appeals"
+
+  - test_case: stage3_doubt
+    steps:
+      - user: "Do I need to speak Dutch to join an association?"
+        assertions:
+          - flow_started: "ask_concern"
+          - action_executed: "action_answer_concern"
+          - bot_uttered:
+              utter_name: "utter_anything_else"
+
+  - test_case: stage4_first_visit
+    steps:
+      - user: "I'm nervous about going to my first training"
+        assertions:
+          - flow_started: "prepare_first_visit"
+          - bot_uttered:
+              utter_name: "utter_ask_which_association_found"
+      - user: "FC Kunde"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_worry_type"
+      - user: "mostly arriving alone"
+        assertions:
+          - action_executed: "action_first_visit_tip"
+          - bot_uttered:
+              utter_name: "utter_ask_wants_message"
+      - user: "yes please"
+        assertions:
+          - action_executed: "action_draft_message"
+          - bot_uttered:
+              utter_name: "utter_ask_change_message"
+      - user: "no, it's fine"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_feels_ready"
+      - user: "I feel ready"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_good_luck"

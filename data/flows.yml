@@ -1,21 +1,416 @@
+# Conversation flows of How I Met Your Association.
+#
+# The four stage flows follow our conversation flow diagram from
+# Sub-assignment 5 (docs/flowchart.pdf). Their ids are the ones written in
+# the diagram: ask_orientation, find_association, ask_concern and
+# prepare_first_visit. Comments above a step quote the diagram box it
+# implements. See docs/DESIGN_TRACE.md for the full mapping.
+
 flows:
+  # ------------------------------------------------------------- small flows
   greet:
     name: greet the user
-    description: The user says hello, hi or hey, or opens the conversation with a greeting.
+    description: The user only says hello, hi or hey, without asking anything yet.
+    run_pattern_completed: false
     steps:
       - action: utter_greeting
 
+  help:
+    name: explain what the assistant can do
+    description: The user asks what the assistant can do or how it works.
+    run_pattern_completed: false
+    steps:
+      - action: utter_help
+
+  goodbye:
+    name: say goodbye
+    description: >-
+      The user says goodbye, thanks the assistant, or says they don't need
+      anything else, e.g. "bye", "thanks, that's all", "no, that's it".
+    run_pattern_completed: false
+    steps:
+      - action: utter_goodbye
+      # end the conversation, so no unfinished question comes back after "bye"
+      - action: action_restart
+
+  # -------------------------------------------------- Stage 1: Orientation
+  ask_orientation:
+    name: explain the kinds of associations
+    description: >-
+      The user wants to know what kinds of associations exist or what a
+      certain kind is, e.g. "What's a student association?", "What types of
+      associations are there?", "What is a study association?".
+    steps:
+      # "There are a few main kinds: study associations (...), student
+      #  associations (...), and sports, culture and international
+      #  associations. Which one would you like to know more about?"
+      - id: ask_type
+        collect: association_type
+        description: >-
+          The kind of association the user wants explained: study, student
+          (social), sports, culture or international. Use the user's words.
+      # "<explanation of association_type>."
+      - action: action_explain_association_type
+        next:
+          - if: slots.association_type_found
+            then: ask_find
+          - else: retry_type
+      - id: retry_type
+        set_slots:
+          - association_type: null
+        next: ask_type
+      # "Shall we find one that fits you?"  ->  "Wants to find one?"
+      - id: ask_find
+        collect: wants_to_find
+        ask_before_filling: true
+        description: True if the user wants to find an association now, False if not.
+        next:
+          - if: slots.wants_to_find
+            then:
+              - link: find_association
+          - else: END     # -> Continue?
+
+  # ---------------------------------------------------------- Stage 2: Fit
   find_association:
     name: find an association
     description: >-
-      The user wants to find, join or get a recommendation for a student
-      association at Radboud University, for example based on a hobby, an
-      interest, their study programme, or because they want to meet new people.
+      The student wants to find, join or get a recommendation for a student
+      association at Radboud University, based on a hobby or interest (e.g.
+      football, photography), a direction (sports, social, creative, study,
+      international), or because they want to meet new people.
+    persisted_slots:        # handed over to the linked details / compare flows
+      - association_name
+      - association_a
+      - association_b
     steps:
-      - collect: category
-      - action: action_find_associations
-      - collect: association_name
-      - action: action_association_details
-      - action: utter_ask_anything_else
+      # "What are you looking for: sports, something social, something
+      #  creative, people from your study, or other internationals?"
+      - id: ask_category
+        collect: category_input
+        description: >-
+          What the student is looking for, in their own words: a hobby or
+          interest ("I like football", "I used to play football",
+          "photography"), or a direction ("something social", "people from my
+          study", "other internationals"). If they say they don't know or are
+          unsure, fill in exactly what they said.
+      # "Clear answer?"
+      - id: resolve
+        action: action_resolve_category
+        next:
+          - if: slots.category_clear
+            then: which_category
+          - else: retry_unclear
+      - id: retry_unclear
+        set_slots:
+          - category_input: null
+        next: ask_unclear
+      # No / unsure -> "No worries! Do you like something active, something
+      #                 social, or something more relaxed?"
+      - id: ask_unclear
+        collect: category_input
+        utter: utter_ask_category_input_unclear
+        description: The student's answer, e.g. "something active", "relaxed", "social".
+        next: resolve
+      # "Which category?"
+      - id: which_category
+        noop: true
+        next:
+          - if: slots.category == "sports" and not slots.sport_type
+            then: ask_sport
+          - if: slots.category == "study" and not slots.study_program
+            then: ask_study
+          - else: search
+      # Sport -> "Nice! Which sport do you like to do or are you interested in?"
+      #          (the answer is read by our code into <sport_type>)
+      - id: ask_sport
+        set_slots:
+          - category_input: null
+          - follow_up: true
+        next: ask_sport_question
+      - id: ask_sport_question
+        collect: category_input
+        utter: utter_ask_sport_type
+        description: The sport the student likes, e.g. "futsal".
+        next: resolve
+      # Study -> "Cool! Which programme do you study?"  (-> <study_program>)
+      - id: ask_study
+        set_slots:
+          - category_input: null
+          - follow_up: true
+        next: ask_study_question
+      - id: ask_study_question
+        collect: category_input
+        utter: utter_ask_study_program
+        description: The student's study programme, e.g. "Information Science".
+        next: resolve
+      # "Found in association list?"
+      - id: search
+        action: action_find_associations
+        next:
+          - if: slots.matches_found
+            then: what_next
+          - if: slots.closest_only
+            then: start_over
+          - if: slots.category and slots.closest_available
+            then: offer_closest
+          - else: no_match
+      # No category to offer either (e.g. "underwater basket weaving")
+      - id: no_match
+        action: utter_no_match
+        next: start_over
+      # No -> "I unfortunately couldn't find that. The closest kind is
+      #        <category>. Want to see those, or pick another kind?"
+      - id: offer_closest
+        collect: show_closest
+        ask_before_filling: true
+        description: True if the user wants to see the closest kind of associations, False if they want to pick another kind.
+        next:
+          - if: slots.show_closest and slots.category
+            then: closest
+          - else: start_over
+      - id: closest
+        set_slots:
+          - closest_only: true
+        next: search
+      - id: start_over
+        set_slots:
+          - category_input: null
+          - category: null
+          - follow_up: null
+          - show_closest: null
+          - closest_only: null
+        next: ask_category
+      # Yes -> "Here are a few to start with: <associations_list>.
+      #         Want to know more about one, compare them, or see more?"
+      - id: what_next
+        collect: next_step
+        description: >-
+          What the user wants to do with the list: "details" if they want to
+          know more about one association (e.g. "tell me about the first
+          one"), "compare" if they want to compare associations, "see_more"
+          if they want to see more associations. Also fill association_name,
+          or association_a and association_b, with the names they refer to.
+        next:
+          - if: slots.next_step == "see_more"
+            then: more
+          - if: slots.next_step == "compare"
+            then: pick_two
+          - else: pick_one
+      # "compare" -> <compare_list>
+      - id: pick_two
+        collect: association_a
+        utter: utter_ask_association_a
+        description: The first association to compare, as the user wrote it. Resolve references like "the first one" using the list just shown.
+      - collect: association_b
+        description: The second association to compare, as the user wrote it. Resolve references like "the second one" using the list just shown.
+      - link: compare_associations
+      # "details" -> <association_name>, e.g. "Tell me about the first one"
+      - id: pick_one
+        collect: association_name
+        description: The association the user wants details on, as the user wrote it. Resolve references like "the first one" using the list just shown.
+      - link: association_details
+      # "see more" -> back to the list
+      - id: more
+        action: action_show_more_associations
+        next: reset_next_step
+      - id: reset_next_step
+        set_slots:
+          - next_step: null
+        next: what_next
 
-  
+  # "details" (Stage 2): also reachable directly, e.g. "Tell me about FC Kunde"
+  association_details:
+    name: get details about an association
+    description: >-
+      The student wants details or an overview of one specific, named
+      association, e.g. "Tell me about FC Kunde" or "What is De Cycloop?".
+    steps:
+      - id: ask_name
+        collect: association_name
+        description: The name of the association, copied as the user wrote it. Resolve "the first one" using the list the assistant just showed.
+      # "<association_name> organises <activities>. Contact: <contact>. How to
+      #  join: <steps> (I can't register you myself). Unknown info is marked."
+      - action: action_association_details
+        next:
+          - if: slots.association_found
+            then: offer_help
+          - else: retry_name
+      - id: retry_name
+        set_slots:
+          - association_name: null
+        next: ask_name
+      # "Want help preparing your first visit?"  ->  "Wants help?"
+      - id: offer_help
+        collect: wants_first_visit_help
+        ask_before_filling: true
+        description: True if the user wants help preparing their first visit, False if not.
+        next:
+          - if: slots.wants_first_visit_help
+            then:
+              - link: prepare_first_visit
+          - else: END     # -> Continue?
+
+  # "compare" (Stage 2), with the question first (sample dialogue, use case 2)
+  compare_associations:
+    name: compare two associations
+    description: >-
+      The student wants to compare two associations or can't decide between
+      two of them, e.g. "Compare these two" or "FC Kunde or 't Haasje?".
+    persisted_slots:
+      - association_name    # handed over to association_details
+    steps:
+      - id: ask_a
+        collect: association_a
+        description: The first association to compare, as the user wrote it.
+      - collect: association_b
+        description: The second association to compare, as the user wrote it.
+      # Repair: unknown name or the same association twice -> ask again
+      - action: action_check_compare_pair
+        next:
+          - if: slots.compare_ready
+            then: ask_priority
+          - else: retry
+      - id: ask_priority
+        collect: compare_priority
+        ask_before_filling: true
+        description: What matters most to the student, e.g. the language, the cost, the time commitment, or how social or competitive it is.
+      # "Here's how they compare on language, cost and time commitment (with
+      #  unknown info being noted)."
+      - action: action_compare_associations
+        next:
+          - if: slots.compare_ready
+            then: ask_choice
+          - else: retry
+      - id: retry
+        set_slots:
+          - association_a: null
+          - association_b: null
+          - compare_priority: null
+        next: ask_a
+      # "Which one appeals to you?"  ->  details
+      - id: ask_choice
+        collect: association_name
+        utter: utter_ask_which_appeals
+        ask_before_filling: true
+        description: The association the user prefers, copied as the user wrote it.
+      - link: association_details
+
+  # -------------------------------------------------------- Stage 3: Doubts
+  ask_concern:
+    name: answer a doubt or question about joining
+    description: >-
+      The user has a doubt, worry or practical question about joining an
+      association, e.g. about the language ("Do I need to speak Dutch?"),
+      the cost, the drinking culture, being the only international, what to
+      bring, or anything else about what an association is like. This can
+      interrupt any other conversation.
+    steps:
+      # This flow has no slot for the LLM to fill: our code reads the
+      # question the user just asked (<concern_topic>).
+      - action: action_check_concern
+        next:
+          - if: slots.concern_clear
+            then: answer
+          - else: menu
+      # Not clear yet -> "Good to check! Is it about language, cost, drinking
+      #  culture, being the only international, or what to bring?"
+      # The student's reply (e.g. "the language") starts this flow again.
+      - id: menu
+        action: utter_concern_menu
+        next: END
+      # "One of the menu topics?" -> "<fixed answer for concern_topic>"
+      #                          or -> "I'm not sure about that. It's best to
+      #                                 ask the association directly at <contact>."
+      - id: answer
+        action: action_answer_concern
+      # "Asked during another stage?" Yes -> pattern_continue_interrupted
+      # ("Anyway, back to where we were: <repeat the question of that stage>")
+      # No -> pattern_completed ("Is there anything else I can help you with?")
+
+  # -------------------------------------------------- Stage 4: First contact
+  prepare_first_visit:
+    name: prepare a first visit
+    description: >-
+      The user is nervous about going to an association for the first time,
+      or wants help preparing a first visit, trial or first training.
+    steps:
+      # "Association already known?"
+      - noop: true
+        next:
+          - if: slots.last_association is not null
+            then: ask_worry
+          - else: ask_which
+      # No -> "That's understandable! Which association did you find?"
+      - id: ask_which
+        collect: association_name
+        utter: utter_ask_which_association_found
+        description: The association the user wants to visit, copied as the user wrote it.
+      - action: action_set_association
+        next:
+          - if: slots.association_found
+            then: ask_worry
+          - else: retry_which
+      - id: retry_which
+        set_slots:
+          - association_name: null
+        next: ask_which
+      # "What feels hardest: arriving alone, starting conversations, or not
+      #  knowing what to expect?"
+      - id: ask_worry
+        collect: worry_type
+        ask_before_filling: true
+        description: What feels hardest for the user about a first visit, in their own words, e.g. "mostly arriving alone".
+      # "<tip for worry_type>. <association_name> has a trial on <day, time>."
+      - action: action_first_visit_tip
+      # "Shall I write a short message so someone expects you?"  ->  "Wants a message?"
+      - collect: wants_message
+        ask_before_filling: true
+        description: True if the user wants a message drafted, False if not.
+        next:
+          - if: slots.wants_message
+            then: draft
+          - else: ask_feeling
+      # 'You could send: "Hi! I'm new and would like to join the trial on
+      #  <day>. Is there someone I can look for?"'
+      - id: draft
+        action: action_draft_message
+      # "Want to change anything?"  ->  "Change something?"
+      - id: ask_change
+        collect: change_message
+        ask_before_filling: true
+        description: >-
+          True if the user wants to change or add something to the message,
+          False if it's fine. If they already say what to add, also fill
+          message_addition.
+        next:
+          - if: slots.change_message
+            then: ask_addition
+          - else: ask_feeling
+      # <message_addition>, e.g. "Add that I don't speak Dutch"
+      - id: ask_addition
+        collect: message_addition
+        description: What the user wants to add or change in the message, e.g. "Add that I don't speak Dutch".
+      - action: action_draft_message
+      - set_slots:
+          - change_message: null
+          - message_addition: null
+        next: ask_change
+      # "How do you feel about going now?"  ->  "Feels ready?"
+      - id: ask_feeling
+        collect: feels_ready
+        ask_before_filling: true
+        description: True if the user feels ready or okay about going, False if they still feel nervous or unsure.
+        next:
+          - if: slots.feels_ready
+            then: good_luck
+          - else: back_to_worry
+      - id: back_to_worry
+        set_slots:
+          - worry_type: null
+          - feels_ready: null
+          - wants_message: null
+          - draft_message: null
+        next: ask_worry
+      # Yes -> "Love that! Good luck, and let me know how it went."
+      - id: good_luck
+        action: utter_good_luck     # -> Continue?

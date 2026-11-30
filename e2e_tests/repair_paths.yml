@@ -1,0 +1,138 @@
+# Repair-path tests: one or more per flow (evaluation plan, Sub-assignment 6,
+# section 2.2; Sub-assignment 7: misunderstandings, corrections, unexpected
+# input, clarifications, repetitions).
+test_cases:
+  - test_case: repair_vague_interest
+    steps:
+      - user: "help me find an association"
+        assertions:
+          - flow_started: "find_association"
+      - user: "I don't know"
+        assertions:
+          - slot_was_set:
+              - name: "category_clear"
+                value: false
+          - bot_uttered:
+              utter_name: "utter_ask_category_input_unclear"
+
+  - test_case: repair_only_wants_to_meet_people
+    steps:
+      - user: "help me find an association"
+      - user: "I just want to meet new people"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_category_input_unclear"
+
+  - test_case: repair_no_match
+    steps:
+      - user: "help me find an association"
+      - user: "underwater basket weaving"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_no_match"
+          - bot_uttered:
+              utter_name: "utter_ask_category_input"
+
+  - test_case: repair_unknown_association_name
+    steps:
+      - user: "Tell me about Tandem"
+        assertions:
+          - slot_was_set:
+              - name: "association_found"
+                value: false
+          - bot_uttered:
+              utter_name: "utter_ask_association_name"
+
+  - test_case: repair_same_association_twice
+    steps:
+      - user: "I want to compare two associations"
+        assertions:
+          - flow_started: "compare_associations"
+      - user: "FC Kunde and FC Kunde"
+        assertions:
+          - action_executed: "action_check_compare_pair"
+          - slot_was_set:
+              - name: "compare_ready"
+                value: false
+          - bot_uttered:
+              utter_name: "utter_ask_association_a"
+
+  - test_case: repair_correction
+    steps:
+      - user: "help me find an association"
+      - user: "I like football"
+        assertions:
+          - action_executed: "action_find_associations"
+      - user: "actually, I meant photography"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_corrected_previous_input"
+          - action_executed: "action_find_associations"
+
+  - test_case: repair_doubt_interrupts_and_returns
+    steps:
+      - user: "help me find an association"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_category_input"
+      - user: "wait, do I need to speak Dutch?"
+        assertions:
+          - flow_started: "ask_concern"
+          - bot_uttered:
+              utter_name: "utter_flow_continue_interrupted"
+          - bot_uttered:
+              utter_name: "utter_ask_category_input"
+
+  - test_case: repair_unclear_doubt_gets_menu
+    steps:
+      - user: "I have a doubt"
+        assertions:
+          - flow_started: "ask_concern"
+          - bot_uttered:
+              utter_name: "utter_concern_menu"
+      - user: "the language"
+        assertions:
+          - action_executed: "action_answer_concern"
+          - bot_uttered:
+              utter_name: "utter_anything_else"
+
+  - test_case: repair_cancel
+    steps:
+      - user: "I want to compare two associations"
+        assertions:
+          - flow_started: "compare_associations"
+      - user: "never mind"
+        assertions:
+          - flow_cancelled:
+              flow_id: "compare_associations"
+          - bot_uttered:
+              utter_name: "utter_flow_cancelled_rasa"
+
+  - test_case: repair_change_drafted_message
+    steps:
+      - user: "I'm nervous about my first visit"
+      - user: "FC Kunde"
+      - user: "starting conversations"
+      - user: "yes, write one"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_change_message"
+      - user: "yes, add that I don't speak Dutch"
+        assertions:
+          - action_executed: "action_draft_message"
+          - bot_uttered:
+              utter_name: "utter_ask_change_message"
+
+  - test_case: repair_not_ready_goes_back
+    steps:
+      - user: "I'm nervous about my first visit"
+      - user: "FC Kunde"
+      - user: "arriving alone"
+      - user: "no thanks"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_feels_ready"
+      - user: "still nervous to be honest"
+        assertions:
+          - bot_uttered:
+              utter_name: "utter_ask_worry_type"

@@ -111,6 +111,36 @@ document.addEventListener('DOMContentLoaded', () => {
     let isTyping = false;
     let conversationContext = {};
 
+    // Each browser gets its own conversation id; clearing the chat starts a new one
+    function makeSenderId() {
+        const id = 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        try { localStorage.setItem('himya_sender', id); } catch (e) { /* storage blocked */ }
+        return id;
+    }
+    function loadSenderId() {
+        try { return localStorage.getItem('himya_sender') || makeSenderId(); } catch (e) { return makeSenderId(); }
+    }
+    window.himyaSenderId = loadSenderId();
+
+    // Ask Rasa to open the conversation with its welcome message
+    function startSession() {
+        showTypingIndicator();
+        fetch('/api/send_message', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: '/session_start', sender: window.himyaSenderId, context: conversationContext })
+        })
+            .then(response => response.json())
+            .then(data => {
+                hideTypingIndicator();
+                handleRasaResponse(data, new Date());
+            })
+            .catch(error => {
+                hideTypingIndicator();
+                console.error('Could not start session:', error);
+            });
+    }
+
     // Initialize
     chatInput.focus();
     scrollToBottom();
@@ -208,9 +238,14 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log('Initializing Chatbot...');
             // Load previous conversations for context
             const conversations = await loadRecentConversations();
-            conversations.forEach((conversation) => {
+            (conversations || []).forEach((conversation) => {
                 addMessageToChat(conversation.sender, conversation.message, Date.parse(conversation.timestamp), false);
             })
+
+            // New visitor: let the bot open the conversation
+            if (!conversations || conversations.length === 0) {
+                startSession();
+            }
 
             console.log('Chatbot initialization complete');
         } catch (error) {
@@ -293,7 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ message: message, context: conversationContext })
+            body: JSON.stringify({ message: message, sender: window.himyaSenderId, context: conversationContext })
         })
             .then(response => {
                 if (!response.ok) {
@@ -553,8 +588,10 @@ document.addEventListener('DOMContentLoaded', () => {
             // Clear conversations from database
             clearConversationsFromDB();
 
-            // Reset conversation context
+            // Reset conversation context and start a fresh conversation
             conversationContext = {};
+            window.himyaSenderId = makeSenderId();
+            startSession();
         }
     }
 
@@ -599,7 +636,7 @@ function sendToRasa(message) {
         headers: {
             'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ message: message, context: conversationContext })
+        body: JSON.stringify({ message: message, sender: window.himyaSenderId, context: {} })
     })
     .then(response => {
         if (!response.ok) {

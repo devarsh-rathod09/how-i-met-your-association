@@ -1,3 +1,41 @@
+# How I Met Your Association
+
+A Rasa CALM chatbot that helps new and international students at Radboud University find a student association that fits them. It is the group project of Devarsh Rathod, Nachammai Ramanathan and Jasper van Roessel for *Human-centered and Inclusive Conversational Design* (NWI-IMK016).
+
+**What it can do** (the four stages of our conversation flow diagram):
+
+1. **Orientation**: explain the kinds of associations (study, student, sports, culture, international).
+2. **Fit**: find associations that match your interests, show details, compare two of them.
+3. **Doubts**: answer worries such as language, cost, drinking culture, being the only international, what to bring. This can interrupt any other stage.
+4. **First contact**: tips for a first visit and a drafted message to send.
+
+**Where to look**
+
+| Path | What it contains |
+|---|---|
+| [`docs/DESIGN_TRACE.md`](docs/DESIGN_TRACE.md) | How every earlier assignment (persona, use cases, dialogues, flow diagram, feedback, evaluation plan) maps to the code, including deliberate changes |
+| [`docs/flowchart.pdf`](docs/flowchart.pdf) | Our conversation flow diagram (Sub-assignment 5) |
+| `data/flows.yml` | The flows, one per stage, with the diagram box quoted above each step |
+| `data/patterns.yml` | Opening message, fallback, "Continue?" and other repair patterns |
+| `domain.yml` | Slots and all fixed bot texts |
+| `actions/actions.py` | Custom actions (each names the diagram box it implements) |
+| `actions/content.py` | Fixed answers from the diagram (association types, doubts, first-visit tips) |
+| `actions/knowledge.py` | Lookups in the association data: interest matching, typo-tolerant names, retrieval over website text |
+| `knowledge/` | Association data (`associations.json`) and copied website texts (`docs/`) |
+| `scripts/import_cards.py` | Converts the team's data-collection document into `knowledge/` |
+| `e2e_tests/` | Rasa end-to-end tests: a happy-path and a repair test for each flow |
+
+**Testing**
+
+```bash
+rasa data validate
+rasa test e2e e2e_tests/
+```
+
+The end-to-end tests use the LLM, so a test can occasionally fail because the LLM understood a sentence differently. Rerun once before changing anything.
+
+---
+
 
 # Getting Started
 It's recommended to run this repository in GitHub Codespaces (in GitHub, press the green 'Code' button and then Codespaces). If you prefer to work in VS Code or another IDE, you need to manually run these commands:

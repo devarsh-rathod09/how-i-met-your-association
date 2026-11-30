@@ -1,0 +1,44 @@
+[
+  {
+    "name": "FC Kunde",
+    "category": "sports",
+    "interests": ["football", "soccer", "team sport"],
+    "summary": "A student football club with competitive matches, training-only membership and social activities.",
+    "vibe": "unknown",
+    "language": "unknown",
+    "cost": "unknown",
+    "how_to_join": "unknown",
+    "meets": "unknown",
+    "contact": "unknown",
+    "website": "unknown",
+    "date_checked": "unknown"
+  },
+  {
+    "name": "'t Haasje",
+    "category": "sports",
+    "interests": ["athletics", "running", "track"],
+    "summary": "A student athletics association.",
+    "vibe": "unknown",
+    "language": "unknown",
+    "cost": "unknown",
+    "how_to_join": "unknown",
+    "meets": "unknown",
+    "contact": "unknown",
+    "website": "unknown",
+    "date_checked": "unknown"
+  },
+  {
+    "name": "De Cycloop",
+    "category": "creative",
+    "interests": ["photography", "camera", "photo"],
+    "summary": "A student photography association with photography activities, courses, workshops and social events.",
+    "vibe": "unknown",
+    "language": "unknown",
+    "cost": "unknown",
+    "how_to_join": "unknown",
+    "meets": "unknown",
+    "contact": "unknown",
+    "website": "unknown",
+    "date_checked": "unknown"
+  }
+]

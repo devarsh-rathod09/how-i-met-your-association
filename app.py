@@ -48,10 +48,12 @@ def send_message():
     data = request.json
     message = data.get('message')
     context = data.get('context', {})
+    # One Rasa conversation per browser, so pilot participants don't share one
+    sender = data.get('sender') or 'user'
 
     rasa_url = os.environ.get('RASA_URL', DEFAULT_RASA_URL)
     payload = {
-        "sender": "user",
+        "sender": sender,
         "message": message,
         "metadata": context
     }
