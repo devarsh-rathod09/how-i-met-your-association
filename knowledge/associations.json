@@ -1,44 +1,168 @@
 [
   {
-    "name": "FC Kunde",
-    "category": "sports",
-    "interests": ["football", "soccer", "team sport"],
-    "summary": "A student football club with competitive matches, training-only membership and social activities.",
-    "vibe": "unknown",
-    "language": "unknown",
-    "cost": "unknown",
-    "how_to_join": "unknown",
-    "meets": "unknown",
-    "contact": "unknown",
-    "website": "unknown",
-    "date_checked": "unknown"
-  },
-  {
-    "name": "'t Haasje",
-    "category": "sports",
-    "interests": ["athletics", "running", "track"],
-    "summary": "A student athletics association.",
-    "vibe": "unknown",
-    "language": "unknown",
-    "cost": "unknown",
-    "how_to_join": "unknown",
-    "meets": "unknown",
-    "contact": "unknown",
-    "website": "unknown",
-    "date_checked": "unknown"
-  },
-  {
-    "name": "De Cycloop",
+    "name": "SDVN Dance Fever",
+    "slug": "sdvn-dance-fever",
     "category": "creative",
-    "interests": ["photography", "camera", "photo"],
-    "summary": "A student photography association with photography activities, courses, workshops and social events.",
-    "vibe": "unknown",
+    "interests": [
+      "dance",
+      "dancing",
+      "ballroom dancing",
+      "modern jazz",
+      "classical ballet",
+      "hip hop",
+      "show dance"
+    ],
+    "summary": "Student dance association with about 350 members, five dance styles and parties next to dancing.",
+    "vibe": "Casual, big, party",
+    "language": "unknown",
+    "cost": "For 60 minutes a week: 29 euros (6 months) or 44 euros (12 months). Details: https://sdvndancefever.nl/contributie",
+    "how_to_join": "Register by email: secretaris@sdvndancefever.nl",
+    "meets": "Training times: https://sdvndancefever.nl/les-en-trainingstijden",
+    "contact": "bestuur@sdvndancefever.nl",
+    "website": "https://sdvndancefever.nl/over-dance-fever",
+    "date_checked": "30 November 2026"
+  },
+  {
+    "name": "NSAV 't Haasje",
+    "slug": "nsav-t-haasje",
+    "category": "sports",
+    "interests": [
+      "athletics",
+      "running",
+      "marathon",
+      "sprint",
+      "javelin",
+      "pole vault",
+      "track"
+    ],
+    "summary": "Nijmegen student athletics association with more than 125 members who each train at their own level, from sprint to marathon and throwing. Next to sports there are drinks and events.",
+    "vibe": "Friendly, sporty",
+    "language": "English, Dutch",
+    "cost": "See https://haasjeatletiek.nl/en/contributie/",
+    "how_to_join": "You can always come and train without obligation. Questions: secretaris@haasjeatletiek.nl, or use the registration form on the website.",
+    "meets": "Every week on their athletics track at Heumensoord",
+    "contact": "secretaris@haasjeatletiek.nl (general questions about training or membership)",
+    "website": "https://haasjeatletiek.nl/en/",
+    "date_checked": "1 December 2026"
+  },
+  {
+    "name": "Study Association Thalia",
+    "slug": "study-association-thalia",
+    "category": "study",
+    "interests": [
+      "computing science",
+      "computer science",
+      "information science",
+      "information sciences",
+      "borrel",
+      "course summaries",
+      "study materials"
+    ],
+    "summary": "Study association for Computing Science and Information Sciences students at Radboud, with events, borrels, crafting, cheap study materials and course summaries.",
+    "vibe": "casual, big, party, commitment",
+    "language": "Dutch, English",
+    "cost": "7.50 euros per year, or 30 euros for your entire study duration",
+    "how_to_join": "Registration form: https://thalia.nu/association/register/member/ (only Computing Science and Information Sciences students at Radboud can become a member)",
+    "meets": "At their events: https://thalia.nu/events/",
+    "contact": "info@thalia.nu",
+    "website": "https://thalia.nu/",
+    "date_checked": "1 December 2026"
+  },
+  {
+    "name": "SFV De Cycloop",
+    "slug": "sfv-de-cycloop",
+    "category": "creative",
+    "interests": [
+      "photography",
+      "photos"
+    ],
+    "summary": "Photography association with monthly social gatherings, photography activities, paid courses and workshops, and paid photoshoots for clients.",
+    "vibe": "Casual, big, chill",
+    "language": "unknown",
+    "cost": "17.50 euro per year",
+    "how_to_join": "Register here: https://leden.conscribo.nl/SFVdeCycloop/lidwordencycloopbecomeacycloopmember",
+    "meets": "unknown",
+    "contact": "info@decycloop.com",
+    "website": "https://www.decycloop.com/en",
+    "date_checked": "30 November 2026"
+  },
+  {
+    "name": "NSLTC Slow",
+    "slug": "nsltc-slow",
+    "category": "sports",
+    "interests": [
+      "tennis",
+      "play tennis",
+      "beginner",
+      "racket"
+    ],
+    "summary": "Student tennis association with over 600 members, training for all levels, tournaments and social activities like drinks, themed parties and monthly outings.",
+    "vibe": "Casual, big, fun",
     "language": "unknown",
     "cost": "unknown",
-    "how_to_join": "unknown",
+    "how_to_join": "Registration form: https://slow-tennis.nl/join-slow/",
+    "meets": "Training on Tuesdays and Thursdays. Details: https://slow-tennis.nl/training/",
+    "contact": "info@slowtennis.nl",
+    "website": "https://slow-tennis.nl/",
+    "date_checked": "30 November 2026"
+  },
+  {
+    "name": "KUNST",
+    "slug": "kunst",
+    "category": "sports",
+    "interests": [
+      "gymnastics",
+      "gymnastic",
+      "turnen",
+      "kunst"
+    ],
+    "summary": "Student gymnastics association with 165 members, from total beginners to experienced gymnasts, with monthly drinks and competitions.",
+    "vibe": "Casual, big",
+    "language": "Dutch and English",
+    "cost": "49 euros per year or 25.50 euros per half year. You also need an RSC student sports membership.",
+    "how_to_join": "Fill in the registration form and email it to bestuur@turnverenigingkunst.nl",
+    "meets": "See their agenda: https://www.turnverenigingkunst.nl/en/agenda/",
+    "contact": "bestuur@turnverenigingkunst.nl",
+    "website": "https://www.turnverenigingkunst.nl/en/home-english/",
+    "date_checked": "30 November 2026"
+  },
+  {
+    "name": "SV CognAC",
+    "slug": "sv-cognac",
+    "category": "study",
+    "interests": [
+      "artificial intelligence",
+      "ai"
+    ],
+    "summary": "Study association for Artificial Intelligence students at Radboud, with social drinks, workshops, a study trip, a symposium and more.",
+    "vibe": "unknown",
+    "language": "Dutch, English",
+    "cost": "12 euros per year, or 36 euros for your whole AI study",
+    "how_to_join": "Sign up online on their website, or send the registration form to registration@svcognac.nl",
     "meets": "unknown",
-    "contact": "unknown",
-    "website": "unknown",
-    "date_checked": "unknown"
+    "contact": "secretary@svcognac.nl",
+    "website": "https://svcognac.nl",
+    "date_checked": "1 December 2026"
+  },
+  {
+    "name": "ESN Nijmegen",
+    "slug": "esn-nijmegen",
+    "category": "international",
+    "interests": [
+      "international",
+      "internationals",
+      "exchange",
+      "erasmus",
+      "esn"
+    ],
+    "summary": "International student organisation with activities for any internationally-minded student in Nijmegen, international or Dutch.",
+    "vibe": "unknown",
+    "language": "English",
+    "cost": "25 euros per year",
+    "how_to_join": "Pay for the membership online, then pick up your ESNcard at their office (Heyendaalseweg 141, room -1.330) and activate it on esncard.org.",
+    "meets": "unknown",
+    "contact": "board@esnnijmegen.com",
+    "website": "https://esnnijmegen.nl/",
+    "date_checked": "1 December 2026"
   }
 ]

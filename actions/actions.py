@@ -7,6 +7,7 @@ knowledge/associations.json and knowledge/docs/ (see knowledge.py); the
 fixed texts from the diagram are in content.py.
 """
 
+import os
 from typing import Any, Dict, List, Optional, Text
 
 from rasa_sdk import Action, Tracker
@@ -209,9 +210,11 @@ class ActionFindAssociations(Action):
                 results = kb.in_category(category)
 
         if not results:
-            if closest_only:
+            if category and not closest_available:
                 dispatcher.utter_message(
                     text=f"I don't have any {c.CATEGORY_LABELS.get(category, '')} associations in my list yet.")
+            elif not category:
+                dispatcher.utter_message(text="I unfortunately couldn't find that in my list.")
             # Otherwise the flow asks: "I unfortunately couldn't find that.
             # The closest kind is <category>. Want to see those, or pick another kind?"
             return [SlotSet("matches_found", False),
@@ -417,6 +420,8 @@ class ActionAnswerConcern(Action):
 
         result = kb.answer_question(association, question) if association else {}
 
+        if topic == "what_to_bring" and c.asks_about_specific_thing(question, association):
+            topic = None  # "can I bring my dog?" is not the general what-to-bring question
         if topic:
             info = c.CONCERN_TOPICS[topic]
             specific = _known(association, info["field"]) if association else None
@@ -568,3 +573,28 @@ class ActionHandleUnrecognized(Action):
             return [SlotSet("fallback_count", 0.0)]
         dispatcher.utter_message(text=c.REPHRASE)
         return [SlotSet("fallback_count", float(attempts))]
+
+
+# ======================================================================
+# Small talk (not in the diagram)
+# ======================================================================
+
+class ActionChitchat(Action):
+    """Short in-persona reply to small talk.
+
+    In the middle of a stage the reply has no question of its own, because
+    Rasa asks the stage's open question again right after it (otherwise the
+    student gets two questions in a row). Outside a stage it ends with a
+    question that steers back to associations."""
+
+    def name(self) -> Text:
+        return "action_chitchat"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
+            domain: Dict[Text, Any]) -> List[EventType]:
+        in_stage = any(frame.get("type") == "flow" for frame in (tracker.stack or []))
+        if os.environ.get("HIMYA_DEBUG_STACK"):
+            print("STACK", [(f.get("type"), f.get("flow_id")) for f in tracker.stack or []])
+        dispatcher.utter_message(
+            response="utter_chitchat_in_stage" if in_stage else "utter_free_chitchat_response")
+        return []

@@ -88,7 +88,7 @@ The flow ids are the ones written in the diagram. Comments in `data/flows.yml` q
 | Interruption (a doubt in the middle of another stage) | Answers, then "Anyway, back to where we were:" plus the question again | `pattern_continue_interrupted` |
 | Change of mind ("never mind") | "No problem, I've dropped that." | Rasa `pattern_cancel_flow` |
 | Repetition ("what did you say?") | Repeats its last message | Rasa `pattern_repeat_bot_messages` |
-| Off-topic / small talk | Short in-persona reply, then back to associations | `pattern_chitchat` |
+| Off-topic / small talk | Short in-persona reply. During a stage it has no question of its own and the stage question is asked again; outside a stage it steers back to associations | `pattern_chitchat` → `action_chitchat` |
 | Same association twice in a comparison | "That's FC Kunde twice…", asks again | `action_check_compare_pair` |
 | Information not in our data | "I'm not sure about that. It's best to ask … at `<contact>`." Never invented | `action_answer_concern` |
 | Not ready after the tips | Goes back to "What feels hardest…" (diagram loop) | `prepare_first_visit` → `back_to_worry` |
@@ -106,5 +106,5 @@ The flow ids are the ones written in the diagram. Comments in `data/flows.yml` q
 
 ## Where the data comes from
 
-- `knowledge/associations.json`: one entry per association, filled by the team from each association's website (data-collection document → `scripts/import_cards.py`). Unknown information is stored as `unknown` and shown as "(unknown)", never guessed.
+- `knowledge/associations.json`: 8 associations, filled by the team from each association's website (data-collection document → `scripts/import_cards.py`). Unknown information is stored as `unknown` and shown as "(unknown)", never guessed. `knowledge/DATA_NOTES.md` lists the sources and every correction made after the import.
 - `knowledge/docs/<slug>.txt`: text copied from the association's website, searched for open questions.

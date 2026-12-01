@@ -21,7 +21,7 @@ A Rasa CALM chatbot that helps new and international students at Radboud Univers
 | `actions/actions.py` | Custom actions (each names the diagram box it implements) |
 | `actions/content.py` | Fixed answers from the diagram (association types, doubts, first-visit tips) |
 | `actions/knowledge.py` | Lookups in the association data: interest matching, typo-tolerant names, retrieval over website text |
-| `knowledge/` | Association data (`associations.json`) and copied website texts (`docs/`) |
+| `knowledge/` | Association data for 8 Radboud associations (`associations.json`), copied website texts (`docs/`) and how the data was collected and cleaned (`DATA_NOTES.md`) |
 | `scripts/import_cards.py` | Converts the team's data-collection document into `knowledge/` |
 | `e2e_tests/` | Rasa end-to-end tests: a happy-path and a repair test for each flow |
 

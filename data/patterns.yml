@@ -81,11 +81,13 @@ flows:
                 next: END
 
   # Small talk is not in the diagram; it gets a short in-persona reply.
+  # action_chitchat picks a reply without a question when a stage is open,
+  # because that stage's question is asked again right after it.
   pattern_chitchat:
     description: Conversation repair flow for off-topic interactions that won't disrupt the main conversation. should not respond to greetings or anything else for which there is a flow defined
     name: pattern chitchat
     steps:
-      - action: utter_free_chitchat_response
+      - action: action_chitchat
 
   # Knowledge questions go to Stage 3 (ask_concern), which answers from our
   # association data and the copied website texts, never from the LLM alone.

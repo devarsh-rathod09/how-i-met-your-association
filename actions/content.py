@@ -161,6 +161,19 @@ CONCERN_TOPICS: Dict[str, Dict] = {
     },
 }
 
+BRING_WORDS = {"bring", "wear", "clothes", "shoes", "equipment", "gear", "need",
+               "prepare", "anything", "what", "should", "take", "first", "time",
+               "training", "trial", "session", "own", "something", "special"}
+
+
+def asks_about_specific_thing(question: str, association: Optional[Dict]) -> bool:
+    """True for "can I bring my dog?": a specific thing, not "what should I bring?"."""
+    name_words = set(kb.normalize(association["name"]).split()) if association else set()
+    extra = [w for w in kb.normalize(question).split()
+             if w not in kb.STOPWORDS and w not in BRING_WORDS and w not in name_words and len(w) > 2]
+    return bool(extra)
+
+
 CONCERN_LABELS = {
     "language": "the language",
     "cost": "the cost",

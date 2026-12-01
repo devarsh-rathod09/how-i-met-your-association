@@ -79,7 +79,8 @@ CATEGORY_HINTS = {
                "basketball", "volleyball", "handball", "korfball", "badminton",
                "squash", "running", "athletics", "rowing", "sailing", "swimming",
                "cycling", "climbing", "golf", "boxing", "judo", "fencing",
-               "skating", "gym", "frisbee", "cricket", "baseball"},
+               "skating", "gym", "frisbee", "cricket", "baseball", "gymnastics",
+               "gymnastic", "turnen"},
     "creative": {"creative", "music", "art", "theatre", "photography", "choir",
                  "dance", "film", "writing", "culture", "cultural", "relaxed",
                  "singing", "guitar", "piano", "band", "orchestra", "painting",
@@ -308,6 +309,9 @@ def resolve_name(text: Optional[str]) -> Tuple[Optional[Dict], List[Dict]]:
     return None, suggestions
 
 
+NAME_GENERIC = {"study", "association", "student", "students", "nijmegen", "club", "dance", "fever"}
+
+
 def find_name_in_text(text: Optional[str]) -> Optional[Dict]:
     """Find an association mentioned inside a longer sentence,
     e.g. "Do I need to speak Dutch at FC Kunde?"."""
@@ -316,7 +320,9 @@ def find_name_in_text(text: Optional[str]) -> Optional[Dict]:
     for a in load_associations():
         name = normalize(a["name"])
         short = name[2:].strip() if name.startswith("t ") else name  # "'t Haasje" -> "haasje"
-        for candidate in {name, short}:
+        # distinctive single words of the name: "CognAC" in "SV CognAC"
+        name_words = {w for w in name.split() if len(w) >= 4 and w not in NAME_GENERIC}
+        for candidate in {name, short} | name_words:
             if len(candidate) >= 4 and f" {candidate} " in t:
                 if not best or len(name) > len(normalize(best["name"])):
                     best = a

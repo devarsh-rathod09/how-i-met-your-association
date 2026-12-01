@@ -28,8 +28,9 @@ test_cases:
       - user: "help me find an association"
       - user: "underwater basket weaving"
         assertions:
-          - bot_uttered:
-              utter_name: "utter_no_match"
+          - slot_was_set:
+              - name: "matches_found"
+                value: false
           - bot_uttered:
               utter_name: "utter_ask_category_input"
 
@@ -48,7 +49,7 @@ test_cases:
       - user: "I want to compare two associations"
         assertions:
           - flow_started: "compare_associations"
-      - user: "FC Kunde and FC Kunde"
+      - user: "NSLTC Slow and NSLTC Slow"
         assertions:
           - action_executed: "action_check_compare_pair"
           - slot_was_set:
@@ -60,7 +61,7 @@ test_cases:
   - test_case: repair_correction
     steps:
       - user: "help me find an association"
-      - user: "I like football"
+      - user: "I like tennis"
         assertions:
           - action_executed: "action_find_associations"
       - user: "actually, I meant photography"
@@ -111,7 +112,7 @@ test_cases:
   - test_case: repair_change_drafted_message
     steps:
       - user: "I'm nervous about my first visit"
-      - user: "FC Kunde"
+      - user: "NSLTC Slow"
       - user: "starting conversations"
       - user: "yes, write one"
         assertions:
@@ -126,7 +127,7 @@ test_cases:
   - test_case: repair_not_ready_goes_back
     steps:
       - user: "I'm nervous about my first visit"
-      - user: "FC Kunde"
+      - user: "NSLTC Slow"
       - user: "arriving alone"
       - user: "no thanks"
         assertions:

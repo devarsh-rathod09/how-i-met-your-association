@@ -154,9 +154,10 @@ flows:
           - if: slots.category and slots.closest_available
             then: offer_closest
           - else: no_match
-      # No category to offer either (e.g. "underwater basket weaving")
+      # No closest kind to offer (e.g. "underwater basket weaving"):
+      # the action already said "I unfortunately couldn't find that in my list."
       - id: no_match
-        action: utter_no_match
+        noop: true
         next: start_over
       # No -> "I unfortunately couldn't find that. The closest kind is
       #        <category>. Want to see those, or pick another kind?"
@@ -218,12 +219,13 @@ flows:
           - next_step: null
         next: what_next
 
-  # "details" (Stage 2): also reachable directly, e.g. "Tell me about FC Kunde"
+  # "details" (Stage 2): also reachable directly, e.g. "Tell me about NSLTC Slow"
   association_details:
     name: get details about an association
     description: >-
       The student wants details or an overview of one specific, named
-      association, e.g. "Tell me about FC Kunde" or "What is De Cycloop?".
+      association, e.g. "Tell me about NSLTC Slow" or "What is De Cycloop?".
+      Also use this when the name is one you don't recognise.
     steps:
       - id: ask_name
         collect: association_name
@@ -255,7 +257,7 @@ flows:
     name: compare two associations
     description: >-
       The student wants to compare two associations or can't decide between
-      two of them, e.g. "Compare these two" or "FC Kunde or 't Haasje?".
+      two of them, e.g. "Compare these two" or "NSLTC Slow or 't Haasje?".
     persisted_slots:
       - association_name    # handed over to association_details
     steps:
@@ -302,8 +304,9 @@ flows:
       The user has a doubt, worry or practical question about joining an
       association, e.g. about the language ("Do I need to speak Dutch?"),
       the cost, the drinking culture, being the only international, what to
-      bring, or anything else about what an association is like. This can
-      interrupt any other conversation.
+      bring, or anything else about what an association is like. Also when the
+      user only says they have a doubt, worry or question, e.g. "I have a
+      doubt". This can interrupt any other conversation.
     steps:
       # This flow has no slot for the LLM to fill: our code reads the
       # question the user just asked (<concern_topic>).

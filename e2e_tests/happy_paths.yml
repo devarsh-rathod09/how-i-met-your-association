@@ -31,7 +31,7 @@ test_cases:
           - flow_started: "find_association"
           - bot_uttered:
               utter_name: "utter_ask_category_input"
-      - user: "I like football"
+      - user: "I like tennis"
         assertions:
           - action_executed: "action_find_associations"
           - slot_was_set:
@@ -42,7 +42,7 @@ test_cases:
 
   - test_case: stage2_details
     steps:
-      - user: "Tell me about FC Kunde"
+      - user: "Tell me about NSLTC Slow"
         assertions:
           - flow_started: "association_details"
           - action_executed: "action_association_details"
@@ -55,7 +55,7 @@ test_cases:
 
   - test_case: stage2_compare_asks_question_first
     steps:
-      - user: "I can't decide between FC Kunde and 't Haasje"
+      - user: "I can't decide between NSLTC Slow and 't Haasje"
         assertions:
           - flow_started: "compare_associations"
           - bot_uttered:
@@ -82,7 +82,7 @@ test_cases:
           - flow_started: "prepare_first_visit"
           - bot_uttered:
               utter_name: "utter_ask_which_association_found"
-      - user: "FC Kunde"
+      - user: "NSLTC Slow"
         assertions:
           - bot_uttered:
               utter_name: "utter_ask_worry_type"

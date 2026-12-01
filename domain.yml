@@ -18,6 +18,7 @@ actions:
   - action_first_visit_tip
   - action_draft_message
   - action_handle_unrecognized
+  - action_chitchat
 
 slots:
   # ---- filled by the LLM from what the student says (diagram: <...> labels)
@@ -178,9 +179,6 @@ responses:
   utter_ask_show_closest:
     - text: "I unfortunately couldn't find that. The closest kind is {category_label}. Want to see those, or pick another kind?"
 
-  utter_no_match:
-    - text: "I unfortunately couldn't find that in my list."
-
   utter_ask_next_step:
     - text: "Want to know more about one, compare them, or see more?"
 
@@ -258,16 +256,36 @@ responses:
   utter_internal_error_rasa:
     - text: "Oops, something went wrong on my side. Can you try that again?"
 
-  # Small talk (not in the diagram): short reply in our persona, then back to the task
+  # Small talk (not in the diagram): short reply in our persona, then back to the task.
+  # Outside a stage: the reply ends with a question that steers back.
   utter_free_chitchat_response:
     - text: "Ha, fair. Anyway, I'm here for Radboud's associations. What are you looking for?"
       metadata:
         rephrase: True
         rephrase_prompt: |
-          The following is a conversation with "How I Met Your Association", a chatbot that helps new and international students at Radboud University find a student association.
-          The assistant is casual, excited and knows the associations well. It keeps its reply to one or two short sentences and does not hand out compliments.
-          The user is making small talk. The assistant answers briefly, then steers back with a question about what kind of association the user is looking for.
-          The assistant never states facts about specific associations, prices, dates or rules in small talk.
+          You are "How I Met Your Association", a chatbot that only helps new and international students at Radboud University find a student association. You are a chatbot: you have no personal life, you have never met the user before, and you never pretend otherwise.
+          Tone: casual and friendly. No compliments.
+          The user said something that is not about associations. Reply in at most two short sentences: first a brief, friendly reaction to what they said (if their message is gibberish or unclear, say you didn't catch that), then ask what kind of association they are looking for.
+          Never mention specific associations, prices, dates or rules.
+          Context / previous conversation with the user:
+          {{history}}
+
+          {{current_input}}
+
+          Suggested AI Response:
+
+  # In the middle of a stage: one short reaction WITHOUT a question, because
+  # the stage's open question is asked again right after it.
+  utter_chitchat_in_stage:
+    - text: "Ha, fair enough."
+      metadata:
+        rephrase: True
+        rephrase_prompt: |
+          You are "How I Met Your Association", a chatbot that only helps new and international students at Radboud University find a student association. You are a chatbot: you have no personal life, you have never met the user before, and you never pretend otherwise.
+          Tone: casual and friendly. No compliments.
+          The user said something that is not about associations, in the middle of answering one of your questions. Reply with ONE short sentence (at most 12 words) that briefly reacts to what they said. If their message is gibberish or unclear, say you didn't catch that.
+          Do NOT ask a question. Do NOT repeat or rephrase your earlier question, because it will be asked again right after your reply.
+          Never mention specific associations, prices, dates or rules.
           Context / previous conversation with the user:
           {{history}}
 
