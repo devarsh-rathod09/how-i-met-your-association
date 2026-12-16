@@ -33,14 +33,48 @@ flows:
       # end the conversation, so no unfinished question comes back after "bye"
       - action: action_restart
 
+  # Safety net from app.py when Rasa would otherwise say nothing (diagram
+  # fallback: "I didn't quite understand that, can you say it in a different way?")
+  not_understood:
+    name: not understood
+    description: Only started by the app's safety net, never by the LLM.
+    nlu_trigger:
+      - intent: not_understood
+    run_pattern_completed: false
+    steps:
+      - action: action_recover_from_silence
+        next:
+          - if: slots.recover_to == "details"
+            then:
+              - link: association_details
+          - if: slots.recover_to == "compare"
+            then:
+              - link: compare_associations
+          - if: slots.recover_to == "concern"
+            then:
+              - link: ask_concern
+          - else: rephrase
+      - id: rephrase
+        action: action_handle_unrecognized
+
   # -------------------------------------------------- Stage 1: Orientation
   ask_orientation:
     name: explain the kinds of associations
     description: >-
-      The user wants to know what kinds of associations exist or what a
-      certain kind is, e.g. "What's a student association?", "What types of
-      associations are there?", "What is a study association?".
+      Only when the user explicitly asks what kinds or types of associations
+      exist, or what a certain kind is, e.g. "What's a student association?",
+      "What types of associations are there?", "What is a study association?".
+      Not when the user wants to find or join an association, even if they
+      don't know where to start: that is find_association.
     steps:
+      # Safety: a "join / find one" message that the LLM sent here belongs
+      # in Stage 2 (find_association), so go there straight away.
+      - action: action_check_orientation_request
+        next:
+          - if: slots.wants_matches_now
+            then:
+              - link: find_association
+          - else: ask_type
       # "There are a few main kinds: study associations (...), student
       #  associations (...), and sports, culture and international
       #  associations. Which one would you like to know more about?"
@@ -52,6 +86,11 @@ flows:
       # "<explanation of association_type>."
       - action: action_explain_association_type
         next:
+          # Repair: the student answered with interests ("I like tennis and
+          # photography") instead of a kind -> go straight to finding matches
+          - if: slots.wants_matches_now
+            then:
+              - link: find_association
           - if: slots.association_type_found
             then: ask_find
           - else: retry_type
@@ -77,11 +116,9 @@ flows:
       The student wants to find, join or get a recommendation for a student
       association at Radboud University, based on a hobby or interest (e.g.
       football, photography), a direction (sports, social, creative, study,
-      international), or because they want to meet new people.
-    persisted_slots:        # handed over to the linked details / compare flows
-      - association_name
-      - association_a
-      - association_b
+      international), or because they want to meet new people. Also when they
+      want to join one but don't know where to start, e.g. "I want to join an
+      association but I don't know where to start".
     steps:
       # "What are you looking for: sports, something social, something
       #  creative, people from your study, or other internationals?"
@@ -183,49 +220,31 @@ flows:
         next: ask_category
       # Yes -> "Here are a few to start with: <associations_list>.
       #         Want to know more about one, compare them, or see more?"
+      # "What next?" is asked without waiting in a slot: the student's reply
+      # starts association_details ("the second one"), compare_associations
+      # ("compare them"), show_more_associations ("see more") or ask_concern
+      # (a doubt), so the LLM can't file a doubt as an answer to the list.
       - id: what_next
-        collect: next_step
-        description: >-
-          What the user wants to do with the list: "details" if they want to
-          know more about one association (e.g. "tell me about the first
-          one"), "compare" if they want to compare associations, "see_more"
-          if they want to see more associations. Also fill association_name,
-          or association_a and association_b, with the names they refer to.
-        next:
-          - if: slots.next_step == "see_more"
-            then: more
-          - if: slots.next_step == "compare"
-            then: pick_two
-          - else: pick_one
-      # "compare" -> <compare_list>
-      - id: pick_two
-        collect: association_a
-        utter: utter_ask_association_a
-        description: The first association to compare, as the user wrote it. Resolve references like "the first one" using the list just shown.
-      - collect: association_b
-        description: The second association to compare, as the user wrote it. Resolve references like "the second one" using the list just shown.
-      - link: compare_associations
-      # "details" -> <association_name>, e.g. "Tell me about the first one"
-      - id: pick_one
-        collect: association_name
-        description: The association the user wants details on, as the user wrote it. Resolve references like "the first one" using the list just shown.
-      - link: association_details
-      # "see more" -> back to the list
-      - id: more
-        action: action_show_more_associations
-        next: reset_next_step
-      - id: reset_next_step
-        set_slots:
-          - next_step: null
-        next: what_next
+        action: utter_ask_next_step
+
+  # "see more" (Stage 2) -> more associations from the same search
+  show_more_associations:
+    name: show more associations
+    description: >-
+      The user wants to see more or other associations than the ones just
+      listed, e.g. "see more", "show me others", "anything else like that?".
+    steps:
+      - action: action_show_more_associations
+      - action: utter_ask_next_step
 
   # "details" (Stage 2): also reachable directly, e.g. "Tell me about NSLTC Slow"
   association_details:
     name: get details about an association
     description: >-
       The student wants details or an overview of one specific, named
-      association, e.g. "Tell me about NSLTC Slow" or "What is De Cycloop?".
-      Also use this when the name is one you don't recognise.
+      association, e.g. "Tell me about NSLTC Slow" or "What is De Cycloop?",
+      or one from a list the assistant just showed, e.g. "tell me about the
+      second one". Also use this when the name is one you don't recognise.
     steps:
       - id: ask_name
         collect: association_name
@@ -257,10 +276,13 @@ flows:
     name: compare two associations
     description: >-
       The student wants to compare two associations or can't decide between
-      two of them, e.g. "Compare these two" or "NSLTC Slow or 't Haasje?".
+      two of them, e.g. "Compare these two", "compare them" right after a
+      list, or "NSLTC Slow or 't Haasje?".
     persisted_slots:
       - association_name    # handed over to association_details
     steps:
+      # "compare them" right after a list -> take the two listed associations
+      - action: action_prefill_compare
       - id: ask_a
         collect: association_a
         description: The first association to compare, as the user wrote it.

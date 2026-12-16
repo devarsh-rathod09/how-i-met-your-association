@@ -47,9 +47,10 @@ flows:
             then:
               - action: utter_cannot_handle
                 next: END
+          # Before asking to rephrase, our code checks the message itself
+          # (a doubt, a name, "the second one", "compare them")
           - else:
-              - action: action_handle_unrecognized
-                next: END
+              - link: not_understood
 
   # Diagram Stage 3: "Asked during another stage?" Yes ->
   # "Anyway, back to where we were: <repeat the question of that stage>"

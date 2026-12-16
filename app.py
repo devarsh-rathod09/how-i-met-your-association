@@ -62,6 +62,10 @@ def send_message():
         response = requests.post(rasa_url, json=payload, timeout=30)
         response.raise_for_status()
         data = response.json()
+        if not data:
+            # Rasa said nothing (the LLM filled a slot without starting a
+            # stage). Start the right stage, or ask to rephrase.
+            data = recover_from_silence(rasa_url, sender)
         return jsonify(process_rasa_response(data, context))
     except RequestException as e:
         error_message = f"Error communicating with Rasa server: {str(e)}"
@@ -73,6 +77,19 @@ def send_message():
         }), 500
 
 
+def recover_from_silence(rasa_url, sender):
+    """Safety net: Rasa returned no reply (the LLM filled a slot without
+    starting a stage). The not_understood flow reads the student's message
+    itself and starts the right stage, or asks to rephrase."""
+    try:
+        response = requests.post(rasa_url, json={"sender": sender, "message": "/not_understood"}, timeout=30)
+        response.raise_for_status()
+        return response.json()
+    except (RequestException, ValueError) as e:
+        logger.error(f"Recovery failed: {e}")
+        return []
+
+
 def process_rasa_response(response, original_context):
     result = {
         "messages": [],
@@ -82,7 +99,7 @@ def process_rasa_response(response, original_context):
 
     if not response or len(response) == 0:
         result["messages"].append(
-            {"text": "I didn't receive a proper response. Please try again."})
+            {"text": "I didn't quite understand that, can you say it in a different way?"})
         return result
 
     for item in response:

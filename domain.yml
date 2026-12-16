@@ -4,12 +4,17 @@ version: "3.1"
 # persona from Sub-assignment 3: casual, excited, expert; short answers that
 # end in a question; no compliments. See docs/DESIGN_TRACE.md.
 
+intents:
+  - not_understood   # only sent by app.py's safety net, never typed by users
+
 actions:
+  - action_check_orientation_request
   - action_explain_association_type
   - action_resolve_category
   - action_find_associations
   - action_show_more_associations
   - action_association_details
+  - action_prefill_compare
   - action_check_compare_pair
   - action_compare_associations
   - action_check_concern
@@ -19,6 +24,7 @@ actions:
   - action_draft_message
   - action_handle_unrecognized
   - action_chitchat
+  - action_recover_from_silence
 
 slots:
   # ---- filled by the LLM from what the student says (diagram: <...> labels)
@@ -33,10 +39,6 @@ slots:
     mappings: [{type: from_llm}]
   show_closest:              # Stage 2 "Want to see those, or pick another kind?"
     type: bool
-    mappings: [{type: from_llm}]
-  next_step:                 # Stage 2 "What next?"
-    type: categorical
-    values: [details, compare, see_more]
     mappings: [{type: from_llm}]
   association_name:          # <association_name>
     type: text
@@ -73,6 +75,9 @@ slots:
   association_type_found:
     type: bool
     mappings: [{type: controlled}]
+  wants_matches_now:
+    type: bool
+    mappings: [{type: controlled}]
   category:                  # Stage 2 <category>
     type: text
     mappings: [{type: controlled}]
@@ -97,6 +102,9 @@ slots:
   skip_completed:
     type: bool
     mappings: [{type: controlled}]
+  recover_to:                # safety net: which stage the silent message belongs to
+    type: text
+    mappings: [{type: controlled}]
   category_label:
     type: text
     mappings: [{type: controlled}]
@@ -111,6 +119,9 @@ slots:
     mappings: [{type: controlled}]
   result_names:              # Stage 2 <associations_list>
     type: list
+    mappings: [{type: controlled}]
+  result_category:           # category of the last list, for "see more"
+    type: text
     mappings: [{type: controlled}]
   page:
     type: float

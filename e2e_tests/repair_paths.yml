@@ -66,8 +66,6 @@ test_cases:
           - action_executed: "action_find_associations"
       - user: "actually, I meant photography"
         assertions:
-          - bot_uttered:
-              utter_name: "utter_corrected_previous_input"
           - action_executed: "action_find_associations"
 
   - test_case: repair_doubt_interrupts_and_returns

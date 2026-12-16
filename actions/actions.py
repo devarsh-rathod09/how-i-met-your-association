@@ -69,7 +69,7 @@ def _from_list_reference(tracker: Tracker, text: str) -> str:
     """'the first one' -> the first name in the list the bot just showed."""
     names = tracker.get_slot("result_names") or []
     words = kb.normalize(text).split()
-    if names and len(words) <= 4:
+    if names and len(words) <= 8 and ("one" in words or len(words) <= 3):
         for w in words:
             if w in ORDINALS:
                 i = ORDINALS[w]
@@ -90,6 +90,24 @@ def _current_association(tracker: Tracker) -> Optional[Dict]:
 # Stage 1: Orientation  (flow: ask_orientation)
 # ======================================================================
 
+class ActionCheckOrientationRequest(Action):
+    """Start of Stage 1: is this really a question about the kinds of
+    associations, or does the student want to find one ("I want to join an
+    association but I don't know where to start")?"""
+
+    def name(self) -> Text:
+        return "action_check_orientation_request"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
+            domain: Dict[Text, Any]) -> List[EventType]:
+        t = " " + kb.normalize(tracker.latest_message.get("text") or "") + " "
+        asks_kinds = any(w in t for w in [" kind ", " kinds ", " type ", " types ", " what is ",
+                                          " whats ", " what s ", " explain ", " difference "])
+        wants_one = any(w in t for w in [" join ", " find ", " recommend ", " looking for ",
+                                         " where to start ", " suggest ", " help me "])
+        return [SlotSet("wants_matches_now", bool(wants_one and not asks_kinds))]
+
+
 class ActionExplainAssociationType(Action):
     """Diagram: <association_type> -> "<explanation of association_type>." """
 
@@ -98,6 +116,16 @@ class ActionExplainAssociationType(Action):
 
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
             domain: Dict[Text, Any]) -> List[EventType]:
+        # Repair: interests instead of a kind ("I like tennis and photography")
+        said = tracker.latest_message.get("text") or ""
+        type_words = set().union(*(i["words"] for i in c.ASSOCIATION_TYPES.values())) | set(c.ASSOCIATION_TYPES)
+        hobby_words = [w for w in kb.normalize(said).split()
+                       if w not in kb.STOPWORDS and w not in type_words and w not in c.DIRECTION_WORDS]
+        if hobby_words and kb.find_by_interests(" ".join(hobby_words), limit=3, use_category_hints=False):
+            return [SlotSet("wants_matches_now", True),
+                    SlotSet("association_type_found", False),
+                    SlotSet("category_input", said)]
+
         key = c.detect_association_type(_slot(tracker, "association_type"))
         if not key:
             # Repair: unknown kind. The flow asks the menu question again.
@@ -110,7 +138,7 @@ class ActionExplainAssociationType(Action):
         if examples:
             text += f" In my list: {_or_list(examples)}."
         dispatcher.utter_message(text=text)
-        return [SlotSet("association_type_found", True),
+        return [SlotSet("association_type_found", True), SlotSet("wants_matches_now", False),
                 SlotSet("category", info["category"])]
 
 
@@ -194,9 +222,14 @@ class ActionFindAssociations(Action):
             domain: Dict[Text, Any]) -> List[EventType]:
         category = _slot(tracker, "category")
         closest_only = bool(tracker.get_slot("closest_only"))
+        # The full message is included, because the LLM sometimes passes on
+        # only part of it ("tennis" from "I like tennis and photography").
+        latest = (tracker.latest_message.get("text") or "").strip()
+        if latest.startswith("/"):
+            latest = ""
         query = " ".join(
             filter(None, [_slot(tracker, "category_input"), _slot(tracker, "sport_type"),
-                          _slot(tracker, "study_program")])
+                          _slot(tracker, "study_program"), latest])
         )
         specific = bool(_slot(tracker, "sport_type") or _slot(tracker, "study_program"))
         closest_available = bool(category and kb.in_category(category))
@@ -226,6 +259,10 @@ class ActionFindAssociations(Action):
             SlotSet("matches_found", True),
             SlotSet("result_names", names),
             SlotSet("page", 1.0),
+            # "Want to know more about one, compare them, or see more?" follows,
+            # so pattern_completed must not add "Is there anything else?"
+            SlotSet("skip_completed", True),
+            SlotSet("result_category", category),  # kept for "see more"
         ]
         if len(results) == 1:
             events.append(SlotSet("last_association", results[0]["name"]))
@@ -246,17 +283,18 @@ class ActionShowMoreAssociations(Action):
         extra = []
         if not shown:
             # Nothing left in this kind: widen to the rest of the category
-            category = _slot(tracker, "category")
+            category = _slot(tracker, "result_category") or _slot(tracker, "category")
             extra = [a for a in (kb.in_category(category) if category else [])
                      if a["name"] not in names]
             if not extra:
                 dispatcher.utter_message(text="That's everything I have for this one.")
-                return []
+                return [SlotSet("skip_completed", True)]
             names = names + [a["name"] for a in extra]
             shown = [a["name"] for a in extra[:PAGE_SIZE]]
         by_name = {a["name"]: a for a in kb.load_associations()}
         dispatcher.utter_message(text="A few more:\n" + _bullets([by_name[n] for n in shown if n in by_name]))
-        return [SlotSet("result_names", names), SlotSet("page", float(page + 1))]
+        return [SlotSet("result_names", names), SlotSet("page", float(page + 1)),
+                SlotSet("skip_completed", True)]
 
 
 class ActionAssociationDetails(Action):
@@ -293,6 +331,22 @@ class ActionAssociationDetails(Action):
         return [SlotSet("association_found", True),
                 SlotSet("association_name", match["name"]),
                 SlotSet("last_association", match["name"])]
+
+
+class ActionPrefillCompare(Action):
+    """"compare them" right after a list of two or more: use the first two."""
+
+    def name(self) -> Text:
+        return "action_prefill_compare"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
+            domain: Dict[Text, Any]) -> List[EventType]:
+        names = tracker.get_slot("result_names") or []
+        if len(names) >= 2 and not _slot(tracker, "association_a") and not _slot(tracker, "association_b"):
+            t = " " + kb.normalize(tracker.latest_message.get("text") or "") + " "
+            if any(w in t for w in [" them ", " these ", " those ", " both ", " the two "]):
+                return [SlotSet("association_a", names[0]), SlotSet("association_b", names[1])]
+        return []
 
 
 class ActionCheckComparePair(Action):
@@ -386,6 +440,8 @@ class ActionCheckConcern(Action):
     def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
             domain: Dict[Text, Any]) -> List[EventType]:
         text = (tracker.latest_message.get("text") or "").strip()
+        if text.startswith("/"):  # started by the safety net
+            text = _slot(tracker, "concern_topic") or _last_real_user_text(tracker)
         # "?" = a real question; a menu topic ("the language") also counts
         is_question = "?" in text or bool(c.detect_concern(text))
         vague = kb.normalize(text) in {"", "i have a doubt", "i have a question",
@@ -551,6 +607,58 @@ class ActionDraftMessage(Action):
         send_to = f"\nYou can send it to {contact}." if contact else ""
         dispatcher.utter_message(text=f"You could send:\n\"{draft}\"{send_to}")
         return [SlotSet("draft_message", draft)]
+
+
+# ======================================================================
+# Safety net: Rasa would have said nothing (app.py sends "/not_understood")
+# ======================================================================
+
+def _last_real_user_text(tracker: Tracker) -> str:
+    for e in reversed(tracker.events):
+        if e.get("event") == "user":
+            text = (e.get("text") or "").strip()
+            if text and not text.startswith("/"):
+                return text
+    return ""
+
+
+class ActionRecoverFromSilence(Action):
+    """The LLM filled a slot without starting a stage, so Rasa had nothing to
+    say. Read the student's message ourselves and pick the stage it belongs
+    to: Compare, Details or Doubts. Otherwise the diagram's fallback asks to
+    rephrase."""
+
+    def name(self) -> Text:
+        return "action_recover_from_silence"
+
+    def run(self, dispatcher: CollectingDispatcher, tracker: Tracker,
+            domain: Dict[Text, Any]) -> List[EventType]:
+        text = _last_real_user_text(tracker)
+        t = " " + kb.normalize(text) + " "
+        names = tracker.get_slot("result_names") or []
+
+        if any(w in t for w in [" compare ", " vs ", " versus ", " difference ", " better "]):
+            mentioned = [a["name"] for a in kb.load_associations()
+                         if kb.find_name_in_text(text) and a["name"] == kb.find_name_in_text(text)["name"]]
+            pair = (mentioned + [n for n in names if n not in mentioned])[:2]
+            if len(pair) == 2:
+                return [SlotSet("recover_to", "compare"),
+                        SlotSet("association_a", pair[0]), SlotSet("association_b", pair[1])]
+            return [SlotSet("recover_to", "compare")]
+
+        listed = _from_list_reference(tracker, text)
+        if listed != text:
+            return [SlotSet("recover_to", "details"), SlotSet("association_name", listed)]
+
+        named = kb.find_name_in_text(text)
+        is_question = "?" in text or bool(c.detect_concern(text))
+        if is_question and (c.detect_concern(text) or not named):
+            return [SlotSet("recover_to", "concern"), SlotSet("concern_topic", text)]
+        if named:
+            return [SlotSet("recover_to", "details"), SlotSet("association_name", named["name"])]
+        if is_question:
+            return [SlotSet("recover_to", "concern"), SlotSet("concern_topic", text)]
+        return [SlotSet("recover_to", None)]
 
 
 # ======================================================================
